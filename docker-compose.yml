@@ -1,0 +1,68 @@
+services:
+
+  db:
+    image: postgres:15
+    container_name: inovar-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+
+  web:
+    build: .
+    container_name: inovar-django
+    restart: always
+    entrypoint: ["/entrypoint.sh"]
+    command: python manage.py runserver 0.0.0.0:8000
+
+    volumes:
+      - ./app:/app
+
+    ports:
+      - "8000:8000"
+
+    env_file:
+      - .env
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: inovar-pgadmin
+    restart: always
+
+    ports:
+      - "5050:80"
+
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+  debug:
+    image: nicolaka/netshoot
+    container_name: inovar-debug
+    command: sleep infinity
+    restart: unless-stopped
+
+
+volumes:
+  db_data:
